@@ -1,0 +1,127 @@
+name: Sync acvc manifest
+
+# Pulls the newest stable samuraisatoshi/acvc release and opens a manifest PR.
+# No secret is used: the PR needs the owner's approval and the audit check.
+
+on:
+  schedule:
+    - cron: "43 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sync-acvc
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: sync-acvc
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Resolve the newest stable acvc release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(gh release list --repo samuraisatoshi/acvc --exclude-pre-releases --exclude-drafts \
+            --limit 100 --json tagName --jq '.[].tagName' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)"
+          if [[ -z "${tag}" ]]; then
+            echo "::notice::No stable acvc release exists yet; nothing to sync."
+            echo "tag=" >>"${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          echo "Newest stable release: ${tag}"
+          echo "tag=${tag}" >>"${GITHUB_OUTPUT}"
+
+      - name: Checkout the bucket
+        if: steps.release.outputs.tag != ''
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 1
+          persist-credentials: true
+
+      - name: Checkout the renderer at the release tag
+        if: steps.release.outputs.tag != ''
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: samuraisatoshi/acvc
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+          path: acvc-src
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download SHA256SUMS of the release
+        if: steps.release.outputs.tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/acvc"
+          gh release download "${TAG}" --repo samuraisatoshi/acvc \
+            --pattern SHA256SUMS --dir "${RUNNER_TEMP}/acvc"
+
+      - name: Render and audit bucket/acvc.json
+        id: render
+        if: steps.release.outputs.tag != ''
+        shell: bash
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f acvc-src/addons/scoop/render-manifest.py ]]; then
+            echo "::notice::${TAG} predates the Scoop channel (no renderer); nothing to sync."
+            echo "changed=false" >>"${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          python3 acvc-src/addons/scoop/render-manifest.py \
+            --tag "${TAG}" --sums "${RUNNER_TEMP}/acvc/SHA256SUMS" --out bucket/acvc.json
+          rm -rf acvc-src
+          python3 scripts/audit-manifests.py .
+          changed="$(git status --porcelain)"
+          if [[ -z "${changed}" ]]; then
+            echo "bucket/acvc.json is already at ${TAG}."
+            echo "changed=false" >>"${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if [[ "${changed}" != "?? bucket/acvc.json" && "${changed}" != " M bucket/acvc.json" ]]; then
+            echo "::error::Unexpected changes outside bucket/acvc.json:" >&2
+            echo "${changed}" >&2
+            exit 1
+          fi
+          echo "changed=true" >>"${GITHUB_OUTPUT}"
+
+      - name: Open the manifest pull request
+        if: steps.render.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          branch="chore/acvc-${TAG}"
+          if git ls-remote --exit-code --heads origin "${branch}" >/dev/null 2>&1; then
+            echo "::notice::Branch ${branch} already exists; a pull request was opened or closed before."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "${branch}"
+          git add bucket/acvc.json
+          git commit -m "chore(manifest): update acvc to ${TAG}"
+          git push origin "${branch}"
+          pr="$(gh pr create --base main --head "${branch}" \
+            --title "chore(manifest): update acvc to ${TAG}" \
+            --body "Manifest rendered from the SHA256SUMS of https://github.com/samuraisatoshi/acvc/releases/tag/${TAG}. Needs the code owner approval and a passing audit-manifests check.")"
+          gh pr merge "${pr}" --squash --auto --delete-branch
+          gh workflow run ci.yml --ref "${branch}"

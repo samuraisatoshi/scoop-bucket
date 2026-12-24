@@ -1,0 +1,28 @@
+{
+    "version": "0.2.0",
+    "description": "Records hypotheses, trials and the frontier of an agent's work outside Git",
+    "homepage": "https://github.com/samuraisatoshi/acvc",
+    "license": "BSD-3-Clause",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/samuraisatoshi/acvc/releases/download/v0.2.0/acvc-v0.2.0-x86_64-pc-windows-msvc.zip",
+            "hash": "9560e61154eca5f72df621144cd4a0b505cd37c8cc285208f97534ceaab4d2aa",
+            "extract_dir": "acvc-v0.2.0-x86_64-pc-windows-msvc"
+        }
+    },
+    "bin": "acvc.exe",
+    "checkver": {
+        "github": "https://github.com/samuraisatoshi/acvc"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/samuraisatoshi/acvc/releases/download/v$version/acvc-v$version-x86_64-pc-windows-msvc.zip",
+                "extract_dir": "acvc-v$version-x86_64-pc-windows-msvc"
+            }
+        },
+        "hash": {
+            "url": "https://github.com/samuraisatoshi/acvc/releases/download/v$version/SHA256SUMS"
+        }
+    }
+}

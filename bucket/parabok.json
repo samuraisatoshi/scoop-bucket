@@ -1,18 +1,18 @@
 {
-    "version": "1.2.1",
+    "version": "1.2.2",
     "description": "Records hypotheses, trials and the frontier of an agent's work outside Git",
     "homepage": "https://github.com/samuraisatoshi/parabok",
     "license": "AGPL-3.0-only",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/samuraisatoshi/parabok/releases/download/v1.2.1/parabok-v1.2.1-x86_64-pc-windows-msvc.zip",
-            "hash": "dccde78d574e51d07bd163a08556a774632c5b1b301d43876b91baf39e9b23d1",
-            "extract_dir": "parabok-v1.2.1-x86_64-pc-windows-msvc"
+            "url": "https://github.com/samuraisatoshi/parabok/releases/download/v1.2.2/parabok-v1.2.2-x86_64-pc-windows-msvc.zip",
+            "hash": "6f4c00748464a03d9574461c8a661dac7d311a413b8703d591f7eed58a8b1a2a",
+            "extract_dir": "parabok-v1.2.2-x86_64-pc-windows-msvc"
         },
         "arm64": {
-            "url": "https://github.com/samuraisatoshi/parabok/releases/download/v1.2.1/parabok-v1.2.1-aarch64-pc-windows-msvc.zip",
-            "hash": "f4d728af65ed0de644aa50ec03e9c01fa849cdac02f24c39ee8a0c3296a0b964",
-            "extract_dir": "parabok-v1.2.1-aarch64-pc-windows-msvc"
+            "url": "https://github.com/samuraisatoshi/parabok/releases/download/v1.2.2/parabok-v1.2.2-aarch64-pc-windows-msvc.zip",
+            "hash": "2ced6307cabe798e670b84e537d4106304fc15a487f73875dc0052a0696b57fd",
+            "extract_dir": "parabok-v1.2.2-aarch64-pc-windows-msvc"
         }
     },
     "bin": "parabok.exe",
